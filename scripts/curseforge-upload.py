@@ -44,22 +44,28 @@ def main():
     types = {t["id"]: t["name"] for t in call("/game/version-types")}
     known = call("/game/versions")
 
-    # Version names repeat under types mod projects can't use (Bukkit and so on)
-    def ids(name, type_prefix):
-        found = [v["id"] for v in known if v["name"] == name
-                 and types.get(v["gameVersionTypeID"], "").lower().startswith(type_prefix)]
+    def ids(name, type_matches):
+        candidates = [(v["id"], types.get(v["gameVersionTypeID"], "")) for v in known if v["name"] == name]
+        found = [i for i, type_name in candidates if type_matches(type_name.lower())]
         if len(found) != 1:
-            sys.exit(f"expected one CurseForge id for {name} ({type_prefix}), got {found}")
+            sys.exit(f"expected one CurseForge id for {name}, got {found} out of {candidates}")
         return found
 
-    shared = ids("Fabric", "modloader") + ids("Client", "environment") + ids("Server", "environment")
+    # Version names repeat under types mod projects can't use (Addons and so on). The right type is
+    # named for the major version: "Minecraft 1.21" for 1.21.11, plain "26.4" for 26.4.1.
+    def minecraft_ids(name):
+        return ids(name, lambda t: t and f"{name}.".startswith(t.removeprefix("minecraft ") + "."))
+
+    shared = (ids("Fabric", lambda t: t.startswith("modloader"))
+              + ids("Client", lambda t: t.startswith("environment"))
+              + ids("Server", lambda t: t.startswith("environment")))
 
     # Work out every upload first, so a bad version stops the run before anything is public
     uploads = []
     for jar in sorted(Path(f"build/libs/{version}").glob("*.jar")):
         minecraft = jar.stem.split("+mc")[1]
         target = properties(f"versions/{minecraft}/gradle.properties")
-        game_versions = [i for name in target["mod.mc_targets"].split() for i in ids(name, "minecraft")]
+        game_versions = [i for name in target["mod.mc_targets"].split() for i in minecraft_ids(name)]
         uploads.append((jar, {
             "changelog": changelog,
             "changelogType": "markdown",
