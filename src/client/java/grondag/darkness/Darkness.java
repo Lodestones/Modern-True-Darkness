@@ -26,7 +26,11 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+//? if >=26.1 {
+/*import net.minecraft.client.renderer.Lightmap;
+*///?} else {
 import net.minecraft.client.renderer.LightTexture;
+//?}
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
@@ -61,9 +65,40 @@ public class Darkness {
         }
     }
 
+    //? if >=26.1 {
+    /*private static long dayTime(Level world) {
+        return world.getOverworldClockTime();
+    }
+    *///?} else if >=1.21.11 {
+    /*private static long dayTime(Level world) {
+        return world.getDayTime();
+    }
+    *///?}
+
+    // Mth.clamp is gone in 26.4 and Math.clamp needs Java 21
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float getBrightness(DimensionType dim, int level) {
+        //? if >=26.1 {
+        /*return Lightmap.getBrightness(dim, level);
+        *///?} else {
+        return LightTexture.getBrightness(dim, level);
+        //?}
+    }
+
+    private static float getDarkenWorldAmount(GameRenderer renderer, float tickDelta) {
+        //? if >=26.1 {
+        /*return renderer.bossOverlayWorldDarkening(tickDelta);
+        *///?} else {
+        return renderer.getDarkenWorldAmount(tickDelta);
+        //?}
+    }
+
     //? if >=1.21.11 {
     /*private static float computeTimeOfDay(Level world) {
-        long dayTime = world.getDayTime();
+        long dayTime = dayTime(world);
         double d = Mth.frac((double)dayTime / 24000.0 - 0.25);
         double e = 0.5 - Math.cos(d * Math.PI) / 2.0;
         return (float)(d * 2.0 + e) / 3.0f;
@@ -102,7 +137,7 @@ public class Darkness {
     private static int getMoonPhaseBrightness(Level world) {
         if (!world.dimensionType().hasSkyLight()) return 0;
         //? if >=1.21.11 {
-        /*int phase = (int)(world.getDayTime() / 24000L % 8L + 8L) % 8;
+        /*int phase = (int)(dayTime(world) / 24000L % 8L + 8L) % 8;
         *///?} else {
         int phase = world.getMoonPhase();
         //?}
@@ -168,9 +203,9 @@ public class Darkness {
 
             final float dimSkyFactor = Darkness.skyFactor(world);
             final int moonBrightness = getMoonPhaseBrightness(world);
-            final float moonFactor = Mth.clamp(moonBrightness / 100.0f, 0f, 1f);
+            final float moonFactor = clamp(moonBrightness / 100.0f, 0f, 1f);
             skyDarkness = dimSkyFactor + (1.0f - dimSkyFactor) * moonFactor;
-            caveBrightnessFactor = Mth.clamp(CONFIG.caveBrightness / 100.0f, 0f, 1f);
+            caveBrightnessFactor = clamp(CONFIG.caveBrightness / 100.0f, 0f, 1f);
             // When cavesFollowDaylight is off, gamma is decoupled from surface time so
             // sunless caves stay dark regardless of day/night; sunlit areas still lit via skyFactor.
             caveGammaFactor = CONFIG.cavesFollowDaylight
@@ -179,7 +214,7 @@ public class Darkness {
             //? if >=1.21.11 {
             /*final float timeAngle = computeTimeOfDay(world);
             float ambient = 1.0F - (Mth.cos(timeAngle * ((float)Math.PI * 2F)) * 2.0F + 0.5F);
-            ambient = Mth.clamp(ambient, 0.0F, 1.0F);
+            ambient = clamp(ambient, 0.0F, 1.0F);
             ambient = 1.0F - ambient;
             ambient *= 1.0F - world.getRainLevel(0) * 5.0F / 16.0F;
             ambient *= 1.0F - world.getThunderLevel(0) * 5.0F / 16.0F;
@@ -197,15 +232,15 @@ public class Darkness {
                 float min = skyFactor * 0.05f;
                 final float rawAmbient = ambient * skyFactor;
                 final float minAmbient = rawAmbient * (1 - min) + min;
-                final float skyBase = LightTexture.getBrightness(dim, skyIndex) * minAmbient;
+                final float skyBase = getBrightness(dim, skyIndex) * minAmbient;
 
                 min = 0.35f * skyFactor;
                 float skyRed = skyBase * (rawAmbient * (1 - min) + min);
                 float skyGreen = skyBase * (rawAmbient * (1 - min) + min);
                 float skyBlue = skyBase;
 
-                if (worldRenderer.getDarkenWorldAmount(tickDelta) > 0.0F) {
-                    final float skyDarkness = worldRenderer.getDarkenWorldAmount(tickDelta);
+                if (getDarkenWorldAmount(worldRenderer, tickDelta) > 0.0F) {
+                    final float skyDarkness = getDarkenWorldAmount(worldRenderer, tickDelta);
                     skyRed = skyRed * (1.0F - skyDarkness) + skyRed * 0.7F * skyDarkness;
                     skyGreen = skyGreen * (1.0F - skyDarkness) + skyGreen * 0.6F * skyDarkness;
                     skyBlue = skyBlue * (1.0F - skyDarkness) + skyBlue * 0.6F * skyDarkness;
@@ -219,7 +254,7 @@ public class Darkness {
                         blockFactor = 1 - blockFactor * blockFactor * blockFactor * blockFactor;
                     }
 
-                    final float blockBase = blockFactor * LightTexture.getBrightness(dim, blockIndex)
+                    final float blockBase = blockFactor * getBrightness(dim, blockIndex)
                             * (prevFlicker * 0.1F + 1.5F);
                     min = 0.4f * blockFactor;
                     final float blockGreen = blockBase * ((blockBase * (1 - min) + min) * (1 - min) + min);

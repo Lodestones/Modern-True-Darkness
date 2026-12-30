@@ -10,11 +10,11 @@ jobs:
     steps:
       - name: checkout repository
         uses: actions/checkout@v2
-      - name: setup jdk 21
+      - name: setup jdk 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       # to cache gradle files
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -24,9 +24,9 @@ jobs:
 # Already needs to be executable, so the dirty check is correct
       - name: make gradle wrapper executable
         if: ${{ runner.os != 'Windows' }}
-        run: chmod +x ./gradlecw
+        run: chmod +x ./gradlew
       - name: build
-        run: ./gradlecw build
+        run: ./gradlew chiseledBuild
       - name: capture build artifacts
         uses: actions/upload-artifact@v2
         with:

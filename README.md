@@ -20,6 +20,16 @@ This fork completely removes the Moon Phases, meaning that it is completely pitc
 [![curseforge](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/curseforge_vector.svg)](https://www.curseforge.com/minecraft/mc-mods/modern-true-darkness) [![modrinth](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/modrinth_vector.svg)](https://modrinth.com/mod/modern-true-darkness)
 
 
+## **Supported versions**
+
+1.20.1, 1.20.2, 1.20.4, 1.20.6, 1.21.1, 1.21.2, 1.21.4 through 1.21.11, 26.3, 26.4 and 26.4.1.
+
+Minecraft 26.x changed how the game works out its lighting, so older builds don't run there. The 26.x builds adjust the game's own light values instead of redrawing them, and need Java 25.
+
+## **Building**
+
+Run `./gradlew chiseledBuild`. Jars land in `build/libs/<version>/`. Building a single version directly gives you an empty jar.
+
 ## **Dependencies**
 [<img src="https://raw.githubusercontent.com/CrismPack/CDN/main/desc/darkness/fabric-api.png" alt="fabric-api" width="167"/>](https://modrinth.com/mod/fabric-api)
 

@@ -1,9 +1,8 @@
-import org.gradle.kotlin.dsl.support.uppercaseFirstChar
-import java.util.*
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
 
 plugins {
+    java
     `maven-publish`
-    id("fabric-loom")
     //id("dev.kikugie.j52j")
 }
 
@@ -22,13 +21,17 @@ class ModDependencies {
 val mod = ModData()
 val deps = ModDependencies()
 val mcVersion = stonecutter.current.version
+// 26.x ships unobfuscated: no mappings, no remapping, the jar task is the shipped jar.
+val unobf = stonecutter.eval(mcVersion, ">=26.1")
+apply(plugin = if (unobf) "net.fabricmc.fabric-loom" else "net.fabricmc.fabric-loom-remap")
+val loom = the<LoomGradleExtensionAPI>()
 val mcDep = property("mod.mc_dep").toString()
 val modId = mod.id
 version = "${mod.loader}-${mod.version}+mc$mcVersion"
 group = mod.group
 base { archivesName.set(mod.id) }
 
-loom {
+loom.apply {
     splitEnvironmentSourceSets()
 
     mods {
@@ -59,36 +62,27 @@ repositories {
 }
 
 dependencies {
-    fun fapi(vararg modules: String) = modules.forEach {
-        modImplementation(fabricApi.module(it, deps["fabric_api"]))
-    }
+    val modImpl = if (unobf) "implementation" else "modImplementation"
 
-    minecraft("com.mojang:minecraft:$mcVersion")
+    "minecraft"("com.mojang:minecraft:$mcVersion")
 
 
     // mappings("net.fabricmc:yarn:$mcVersion+build.${deps["yarn_build"]}:v2")
-    mappings(loom.officialMojangMappings())
-    modImplementation("net.fabricmc:fabric-loader:${deps["fabric_loader"]}")
+    if (!unobf) "mappings"(loom.officialMojangMappings())
+    modImpl("net.fabricmc:fabric-loader:${deps["fabric_loader"]}")
 
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
+    modImpl("net.fabricmc.fabric-api:fabric-api:${deps["fabric_api"]}")
 
-    /*
-    fapi(
-        // Add modules from https://github.com/FabricMC/fabric
-        "fabric-networking-api-v1"
-    )
-    */
-
-    modImplementation("maven.modrinth:modmenu:${deps["mod_menu"]}")
+    modImpl("maven.modrinth:modmenu:${deps["mod_menu"]}")
 
     // Statement ensures that Apoli doesn't get applied to 1.20.6
     if (mcVersion != "1.20.6" && stonecutter.eval(mcVersion, "<=1.21.1")){
-        modCompileOnly("io.github.apace100:apoli:${deps["apoli"]}")
+        "modCompileOnly"("io.github.apace100:apoli:${deps["apoli"]}")
         //modRuntimeOnly("maven.modrinth:origins:${deps["origins"]}") // (Note that this causes runClient to crash upon opening the world creation screen in 1.20.1. When testing that Minecraft version, insert Origins jar manually)
     }
 }
 
-loom {
+loom.apply {
     decompilers {
         get("vineflower").apply { // Adds names to lambdas - useful for mixins
             options.put("mark-corresponding-synthetics", "1")
@@ -104,7 +98,7 @@ loom {
 
 java {
     withSourcesJar()
-    val java = if (stonecutter.eval(mcVersion, ">=1.20.6")) JavaVersion.VERSION_21 else JavaVersion.VERSION_17
+    val java = if (unobf) JavaVersion.VERSION_25 else if (stonecutter.eval(mcVersion, ">=1.20.6")) JavaVersion.VERSION_21 else JavaVersion.VERSION_17
     targetCompatibility = java
     sourceCompatibility = java
 }
@@ -125,59 +119,31 @@ tasks.processResources {
     filesMatching("fabric.mod.json") { expand(map) }
 }
 
+// 26.1 split the lightmap code and dropped DimensionSpecialEffects, so each side has mixins the
+// other can't compile. Leave them out of both the sources and the mixin config.
+val skippedMixins = if (unobf) {
+    listOf("MixinClientLevel", "MixinGameRenderer", "MixinLightTexture", "MixinEndEffects", "MixinNetherEffects")
+} else {
+    listOf("MixinLightmapExtractor")
+}
+sourceSets["client"].java.exclude(skippedMixins.map { "**/$it.java" })
+tasks.named<ProcessResources>("processClientResources") {
+    inputs.property("skippedMixins", skippedMixins)
+    inputs.property("unobf", unobf)
+    val skipped = skippedMixins.map { "\"$it\"" }
+    val java25 = unobf
+    filesMatching("*.mixins.json") {
+        filter { line ->
+            if (skipped.any { it in line }) null
+            else if (java25) line.replace("JAVA_17", "JAVA_25")
+            else line
+        }
+    }
+}
+
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
-    from(tasks.remapJar.get().archiveFile)
+    from(tasks.named<AbstractArchiveTask>(if (unobf) "jar" else "remapJar").flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.file("libs/${mod.version}"))
     dependsOn("build")
 }
-
-
-/**
- * This function is responsible for writing the publishing GitHub-Action workflow when building, and runs for each active version.
- */
-fun appendGithubActionPublish() {
-    // This
-
-    var actionFile = file("$rootDir/.github/workflows/publish.yml")
-    var releaseText = StringBuilder()
-
-    var mcpublishVersion = "3.3.0"
-
-    val curseforgeid = property("publish.curseforge").toString()
-    val modrinthid = property("publish.modrinth").toString()
-    //val dependencies = property("publish.dependencies").toString()
-    //val mc_targets = property("mod.mc_targets").toString()
-    val mc_title = property("mod.mc_title").toString()
-    val modloader = mod.loader.uppercaseFirstChar()
-
-    val version = "$mcVersion-$modloader"
-
-    // Append stuff for CurseForge publishing
-    releaseText.append("\n      - name: Publish-$version-Curseforge\n")
-    releaseText.append("        uses: Kir-Antipov/mc-publish@v$mcpublishVersion\n")
-    releaseText.append("        with:\n")
-    releaseText.append("          curseforge-id: $curseforgeid\n")
-    releaseText.append("          curseforge-token: \${{ secrets.CURSEFORGE_TOKEN }}\n")
-    // releaseText.append("          loaders: ${modloader.lowercase()}\n")
-    releaseText.append("          name: v\${{github.ref_name}} for $modloader $mc_title\n")
-    releaseText.append("          files: 'versions/$mcVersion/build/libs/!(*-@(dev|sources|javadoc|all)).jar'\n")
-    // releaseText.append("          game-versions: $mc_targets\n");
-    // releaseText.append("          dependencies: $dependencies\n");
-
-    // Append stuff for Modrinth publishing
-    releaseText.append("\n      - name: Publish-$version-Modrinth\n")
-    releaseText.append("        uses: Kir-Antipov/mc-publish@v$mcpublishVersion\n")
-    releaseText.append("        with:\n")
-    releaseText.append("          modrinth-id: $modrinthid\n")
-    releaseText.append("          modrinth-token: \${{ secrets.MODRINTH_TOKEN }}\n")
-    // releaseText.append("          loaders: ${modloader.lowercase()}\n")
-    releaseText.append("          name: v\${{github.ref_name}} for $modloader $mc_title\n")
-    releaseText.append("          files: 'versions/$mcVersion/build/libs/!(*-@(dev|sources|javadoc|all)).jar'\n")
-    // releaseText.append("          game-versions: $mc_targets\n");
-    // releaseText.append("          dependencies: $dependencies\n");
-
-    actionFile.appendText(releaseText.toString())
-}
-
-appendGithubActionPublish()

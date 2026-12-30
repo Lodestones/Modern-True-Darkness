@@ -4,12 +4,13 @@
 	"compatibilityLevel": "JAVA_17",
 	"client": [
 		"MixinClientLevel",
-		"MixinCloudRenderer",
 		"MixinFogRenderer",
 		"MixinGameRenderer",
 		"MixinLightTexture",
+		"MixinLightmapExtractor",
 		"MixinEndEffects",
-		"MixinNetherEffects"
+		"MixinNetherEffects",
+		"MixinCloudRenderer"
 	],
 	"injectors": {
 		"defaultRequire": 1

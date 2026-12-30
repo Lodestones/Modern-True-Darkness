@@ -2,7 +2,11 @@ package grondag.darkness.config;
 
 import grondag.darkness.DarknessInit;
 import net.minecraft.client.Minecraft;
+//? if >=26.1 {
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?} else {
 import net.minecraft.client.gui.GuiGraphics;
+//?}
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -55,7 +59,7 @@ public class DarknessConfigScreen extends Screen {
         // Done button (fixed at bottom, outside scrollable area)
         this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> {
             config.save();
-            this.minecraft.setScreen(this.parent);
+            returnToParent();
         }).bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());
     }
 
@@ -66,19 +70,41 @@ public class DarknessConfigScreen extends Screen {
                         onChange);
     }
 
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        g.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+    }
+    *///?} else if >=26.1 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        g.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+    }
+    *///?} else {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         //? if <=1.20.2 {
         /*this.list.render(g, mouseX, mouseY, delta);
         *///?}
         super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFFF);
+        g.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
     }
+    //?}
 
     @Override
     public void onClose() {
         config.save();
+        returnToParent();
+    }
+
+    private void returnToParent() {
+        //? if >=26.1 {
+        /*this.minecraft.gui.setScreen(this.parent);
+        *///?} else {
         this.minecraft.setScreen(this.parent);
+        //?}
     }
 
     static class DarknessOptionsList extends ContainerObjectSelectionList<DarknessOptionsList.WidgetEntry> {
@@ -119,7 +145,21 @@ public class DarknessConfigScreen extends Screen {
                 return List.of(widget);
             }
 
-            //? if >=1.21.9 {
+            //? if >=26.4 {
+            /*@Override
+            public void extractContent(GuiGraphicsExtractor g, boolean isHovered) {
+                widget.setX(getX() + getWidth() / 2 - 100);
+                widget.setY(getY());
+                widget.extractRenderState(g);
+            }
+            *///?} else if >=26.1 {
+            /*@Override
+            public void extractContent(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean isHovered, float delta) {
+                widget.setX(getX() + getWidth() / 2 - 100);
+                widget.setY(getY());
+                widget.extractRenderState(g, mouseX, mouseY, delta);
+            }
+            *///?} else if >=1.21.9 {
             /*@Override
             public void renderContent(GuiGraphics g, int mouseX, int mouseY, boolean isHovered, float delta) {
                 widget.setX(getX() + getWidth() / 2 - 100);

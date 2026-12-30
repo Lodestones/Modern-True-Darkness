@@ -37,6 +37,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 /*import org.joml.Vector4f;
 *///?}
 
+//? if >=26.1 {
+/*import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+*///?}
+
 //? if <=1.21.5 {
 import net.minecraft.client.renderer.FogRenderer;
 //?} else {
@@ -65,7 +71,15 @@ public class MixinFogRenderer {
             RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0.0F);
         }
     }
-    //?} else {
+    //?} else if >=26.1 {
+    /*@Inject(method = "computeFogColor", at = @At("TAIL"))
+    private void darkenFogColor(Camera camera, float partialTicks, ClientLevel level, int renderDistance,
+            float darkenWorldAmount, Vector4f dest, CallbackInfo ci) {
+        if (Darkness.enabled && Darkness.skyDarkness < 1.0f) {
+            dest.mul(Darkness.skyDarkness, Darkness.skyDarkness, Darkness.skyDarkness, 1.0f);
+        }
+    }
+    *///?} else {
     /*@Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
     //? if >=1.21.6 && <=1.21.10 {
     /^private void darkenFogColor(CallbackInfoReturnable<Vector4f> cir) {

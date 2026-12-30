@@ -41,7 +41,11 @@ import grondag.darkness.Darkness;
 public class MixinCloudRenderer {
 
     //? if >=1.21.11 {
-    /*@ModifyVariable(method = "render", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    /*//? if >=26.1 {
+    /^@ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    ^///?} else {
+    @ModifyVariable(method = "render", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    //?}
     private int darkenCloudColor(int color) {
         if (Darkness.enabled && Darkness.skyDarkness < 1.0f) {
             float f = Darkness.skyDarkness;
